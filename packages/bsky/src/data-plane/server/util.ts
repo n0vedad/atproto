@@ -189,7 +189,7 @@ export const parsePostSearchQuery = (
     if (tokens[0] === 'did') {
       author = p
     } else if (tokens[0] === 'author' || tokens[0] === 'from') {
-      author = tokens[1]
+      author = tokens.slice(1).join(':')
     } else {
       qParts.push(p)
     }

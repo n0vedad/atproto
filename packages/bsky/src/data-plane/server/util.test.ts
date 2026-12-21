@@ -12,6 +12,10 @@ describe('parsePostSearchQuery', () => {
       output: { q: `bluesky`, author: `esb.lol` },
     },
     {
+      input: `bluesky from:did:plc:abc`,
+      output: { q: `bluesky`, author: `did:plc:abc` },
+    },
+    {
       input: `bluesky "from:esb.lol"`,
       output: { q: `bluesky "from:esb.lol"`, author: undefined },
     },
