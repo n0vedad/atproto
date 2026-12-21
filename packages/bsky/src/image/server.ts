@@ -58,12 +58,21 @@ export function createMiddleware(
 
       try {
         const cachedImage = await cache.get(cacheKey)
-        res.statusCode = 200
-        res.setHeader('x-cache', 'hit')
-        res.setHeader('content-type', outputType)
-        res.setHeader('cache-control', `public, max-age=31536000`) // 1 year
-        res.setHeader('content-length', cachedImage.size)
-        await pipelinePromise(cachedImage, res)
+        try {
+          res.statusCode = 200
+          res.setHeader('x-cache', 'hit')
+          res.setHeader('content-type', outputType)
+          res.setHeader('cache-control', `public, max-age=31536000`) // 1 year
+          res.setHeader('content-length', cachedImage.size)
+          await pipelinePromise(cachedImage, res)
+        } catch (err) {
+          // A pipeline that cannot start, as to a response the client already
+          // closed (ERR_STREAM_UNABLE_TO_PIPE), leaves the source open, and its
+          // file handle to the garbage collector: from Node 25 on that ends the
+          // process.
+          cachedImage.destroy()
+          throw err
+        }
         return
       } catch (err) {
         if (!(err instanceof BlobNotFoundError)) {
