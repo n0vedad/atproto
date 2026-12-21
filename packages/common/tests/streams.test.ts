@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import events from 'node:events'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
 import {
   type Duplex,
   PassThrough,
@@ -872,6 +874,46 @@ describe('streams', () => {
 
       await done
       expect(Buffer.concat(main.chunks).toString()).toBe('abc')
+    })
+
+    it('feeds the other sinks when an HTTP response was closed before it began', async () => {
+      // The client goes away before the fan-out is made: the response is
+      // destroyed, its 'close' already past, yet it still says `writable`.
+      // The branch must get the whole stream, and the input must finish.
+      let gone: ((res: http.ServerResponse) => void) | undefined
+      const closedResponse = new Promise<http.ServerResponse>((resolve) => {
+        gone = resolve
+      })
+      const server = http.createServer((_req, res) => {
+        res.once('close', () => gone?.(res))
+        controller.abort()
+      })
+      await new Promise<void>((resolve) => server.listen(0, resolve))
+      const { port } = server.address() as AddressInfo
+      const controller = new AbortController()
+      const request = fetch(`http://127.0.0.1:${port}/`, {
+        signal: controller.signal,
+      }).catch(() => undefined)
+
+      try {
+        const res = await closedResponse
+        await request
+        expect(res.destroyed).toBe(true)
+
+        const branch = collectingSink()
+        const branchFinished = events.once(branch.sink, 'finish')
+        const source = Readable.from(['a', 'b', 'c'].map((s) => Buffer.from(s)))
+        await new Promise<void>((resolve, reject) => {
+          pipeline([source, streams.fanOut(res, branch.sink)], (err) =>
+            err ? reject(err) : resolve(),
+          )
+        })
+        await branchFinished
+        expect(Buffer.concat(branch.chunks).toString()).toBe('abc')
+      } finally {
+        server.closeAllConnections()
+        await new Promise((resolve) => server.close(resolve))
+      }
     })
   })
 

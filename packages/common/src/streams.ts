@@ -150,11 +150,18 @@ export function fanOut(
     return passthrough
   })
 
+  // Whether a sink can still take data. `writable` alone does not tell: an HTTP
+  // response (OutgoingMessage) stays `writable` once destroyed, say by a client
+  // that went away, and a write to it then neither drains nor emits 'close' or
+  // 'error' again, which would park the fan-out (and every other sink) forever.
+  const isLive = (sink: Writable) => sink.writable && !sink.destroyed
+
   // Sinks still able to receive data. A sink that errors or closes is dropped
   // and never written to again; its 'error' is swallowed here so a dead sink can
   // neither crash the process nor disturb the surviving sinks (other listeners,
-  // e.g. a reader consuming it, still observe the error).
-  const alive = new Set<Writable>(sinks)
+  // e.g. a reader consuming it, still observe the error). One already dead when
+  // the fan-out is made, whose 'close' has come and gone, is never live.
+  const alive = new Set<Writable>(sinks.filter(isLive))
   const drop = (sink: Writable) => alive.delete(sink)
   for (const sink of sinks) {
     sink.on('error', () => drop(sink))
@@ -179,7 +186,7 @@ export function fanOut(
       }
 
       for (const sink of alive) {
-        if (!sink.writable) {
+        if (!isLive(sink)) {
           drop(sink)
           continue
         }
@@ -205,7 +212,7 @@ export function fanOut(
     final(cb) {
       ended = true
       for (const sink of alive) {
-        if (sink.writable) sink.end()
+        if (isLive(sink)) sink.end()
       }
       cb()
     },
@@ -214,7 +221,7 @@ export function fanOut(
       // were handed; any other teardown propagates to the sinks we own.
       if (!ended || err) {
         for (const sink of alive) {
-          if (sink.writable) sink.destroy(err ?? undefined)
+          if (isLive(sink)) sink.destroy(err ?? undefined)
         }
       }
       cb(err)
