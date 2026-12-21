@@ -45,7 +45,11 @@ const AVATAR_CSP: CspConfig = {
   'img-src': ['https:'],
 }
 
-export type SendWebAppOptions = SecurityHeadersOptions & WriteResponseOptions
+export type SendWebAppOptions = SecurityHeadersOptions &
+  WriteResponseOptions & {
+    /** Whether the CSRF cookie is Secure; false for an http issuer. */
+    secureCookies?: boolean
+  }
 
 /**
  * Pre-computes page rendering assets and data and returns a function that can
@@ -55,7 +59,7 @@ export type SendWebAppOptions = SecurityHeadersOptions & WriteResponseOptions
 export function sendWebAppFactory<P extends keyof HydrationData>(
   page: P,
   customization: Customization,
-  defaults: SendWebAppOptions = {},
+  { secureCookies = true, ...defaults }: SendWebAppOptions = {},
 ) {
   const assets = getAssets(page)
   if (!assets) throw new Error(`No assets found for page: ${page}`)
@@ -85,7 +89,7 @@ export function sendWebAppFactory<P extends keyof HydrationData>(
       data: Omit<HydrationData[P], '__customizationData'>
     },
   ): Promise<void> {
-    await setupCsrfToken(req, res)
+    await setupCsrfToken(req, res, secureCookies)
 
     const script = declareHydrationData({
       ...options.data,

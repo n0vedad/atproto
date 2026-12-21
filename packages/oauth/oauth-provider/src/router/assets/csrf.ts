@@ -25,19 +25,28 @@ async function generateCsrfToken() {
   return randomHexId(TOKEN_BYTE_LENGTH)
 }
 
+// "secure" follows the issuer, as the device cookies do (see OAuthProvider):
+// Safari rejects a Secure cookie on http://localhost, so an http issuer needs
+// it unset there.
+function csrfCookieOptions(secure: boolean): CookieSerializeOptions {
+  return { ...CSRF_COOKIE_OPTIONS, secure }
+}
+
 export async function setupCsrfToken(
   req: IncomingMessage,
   res: ServerResponse,
+  secure = true,
 ): Promise<void> {
   const token = getCookieCsrf(req) || (await generateCsrfToken())
 
   // Refresh cookie (See Chrome's "Lax+POST" behavior)
-  setCookie(res, CSRF_COOKIE_NAME, token, CSRF_COOKIE_OPTIONS)
+  setCookie(res, CSRF_COOKIE_NAME, token, csrfCookieOptions(secure))
 }
 
 export async function validateCsrfToken(
   req: IncomingMessage,
   res: ServerResponse,
+  secure = true,
 ) {
   const cookieValue = getCookieCsrf(req)
   const headerValue = getHeadersCsrf(req)
@@ -48,7 +57,7 @@ export async function validateCsrfToken(
     res,
     CSRF_COOKIE_NAME,
     cookieValue || (await generateCsrfToken()),
-    CSRF_COOKIE_OPTIONS,
+    csrfCookieOptions(secure),
   )
 
   if (!headerValue) {
