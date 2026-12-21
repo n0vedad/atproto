@@ -17,12 +17,12 @@ import {
   validateOrigin,
   validateReferrer,
 } from '../lib/http/index.js'
-import type { SecurityHeadersOptions } from '../lib/http/security-headers.js'
 import { formatError } from '../lib/util/error.js'
 import type { Awaitable } from '../lib/util/type.js'
 import { writeFormRedirect } from '../lib/write-form-redirect.js'
 import type { OAuthProvider } from '../oauth-provider.js'
 import { parseRequestUri, requestUriSchema } from '../request/request-uri.js'
+import type { SendWebAppOptions } from './assets/assets.js'
 import { sendAuthorizePageFactory } from './assets/send-authorization-page.js'
 import { sendCookieErrorPageFactory } from './assets/send-cookie-error-page.js'
 import { sendErrorPageFactory } from './assets/send-error-page.js'
@@ -44,8 +44,9 @@ export function createAuthorizationPageMiddleware<
   const issuerUrl = new URL(server.issuer)
   const issuerOrigin = issuerUrl.origin
 
-  const securityOptions: SecurityHeadersOptions = {
+  const securityOptions: SendWebAppOptions = {
     hsts: issuerUrl.protocol === 'http:' ? false : undefined,
+    secureCookies: issuerUrl.protocol !== 'http:',
   }
 
   const sendAuthorizePage = sendAuthorizePageFactory(

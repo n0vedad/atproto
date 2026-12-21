@@ -8,8 +8,8 @@ import {
   validateOrigin,
   writeRedirect,
 } from '../lib/http/index.js'
-import type { SecurityHeadersOptions } from '../lib/http/security-headers.js'
 import type { OAuthProvider } from '../oauth-provider.js'
+import type { SendWebAppOptions } from './assets/assets.js'
 import { sendAccountPageFactory } from './assets/send-account-page.js'
 import { sendErrorPageFactory } from './assets/send-error-page.js'
 import type { MiddlewareOptions } from './middleware-options.js'
@@ -25,8 +25,9 @@ export function createAccountPageMiddleware<
   const issuerUrl = new URL(server.issuer)
   const issuerOrigin = issuerUrl.origin
 
-  const securityOptions: SecurityHeadersOptions = {
+  const securityOptions: SendWebAppOptions = {
     hsts: issuerUrl.protocol === 'http:' ? false : undefined,
+    secureCookies: issuerUrl.protocol !== 'http:',
   }
 
   const sendAccountPage = sendAccountPageFactory(
